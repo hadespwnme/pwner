@@ -13,6 +13,20 @@ Use it with an account and targets you are authorized to access. `pwner` does no
 - Seasons, season machine lists and leaderboards, VPN status/server switching/profile downloads, Sherlocks, Fortresses, PwnBox, and global search.
 - JSON output for CLI commands, configurable response caching, and an MCP stdio server.
 
+## Screenshots
+
+### Machines
+
+![pwner Machines panel](assets/screenshots/machines.png)
+
+### Challenges
+
+![pwner Challenges panel](assets/screenshots/challenges.png)
+
+### Fortresses
+
+![pwner Fortresses panel](assets/screenshots/fortresses.png)
+
 ## Download a release
 
 Linux x86_64 release archives are attached to [GitHub Releases](https://github.com/hadespwnme/pwner/releases). Download the latest archive and checksum:
