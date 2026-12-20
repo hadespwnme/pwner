@@ -1,0 +1,9 @@
+Benchmark: pwner --help process startup, 30 runs
+Platform: Linux x86_64 under WSL2 (kernel 6.18.58.1-microsoft-standard-WSL2)
+Rust: rustc 1.98.1
+Command: python3 benchmarks/startup.py target/release/pwner --runs 30
+runs=30
+median_ms=6.03
+min_ms=5.18
+max_ms=10.78
+mean_ms=6.31
