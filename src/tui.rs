@@ -591,6 +591,8 @@ struct App {
     status: String,
     notification: Option<(String, Instant)>,
     machine_stopped_at: Option<(u64, Instant)>,
+    machine_ip_poll: Option<(u64, Instant)>,
+    machine_ip_last_refresh: Option<Instant>,
     challenge_instance: String,
     filter_open: bool,
     filter_group: usize,
@@ -697,6 +699,8 @@ pub fn run_app() -> Result<()> {
         status: "Ready".into(),
         notification: None,
         machine_stopped_at: None,
+        machine_ip_poll: None,
+        machine_ip_last_refresh: None,
         challenge_instance: "No active challenge instance".into(),
         filter_open: false,
         filter_group: 0,
@@ -727,6 +731,7 @@ fn run_loop(
 ) -> io::Result<()> {
     loop {
         app.hitboxes.clear();
+        refresh_active_machine_ip(app, runtime, client);
         if app.section == Section::Challenges
             && !app.challenge_instance_ready
             && app
@@ -1263,26 +1268,79 @@ fn machine_action(
         app.data.active = runtime
             .block_on(client.machines().active())
             .unwrap_or_default();
-        if app
+        if action == "start" && succeeded {
+            app.machine_ip_poll = Some((id, Instant::now()));
+            app.machine_ip_last_refresh = None;
+        }
+        refresh_active_machine_ip(app, runtime, client);
+    }
+}
+
+fn refresh_active_machine_ip(app: &mut App, runtime: &tokio::runtime::Runtime, client: &HtbClient) {
+    if app.machine_ip_poll.is_none() {
+        let Some(active) = app.data.active.as_ref() else {
+            return;
+        };
+        let has_ip = app
             .data
-            .active
-            .as_ref()
-            .is_some_and(|active| active.id == id)
-        {
-            if let Ok(profile) = runtime.block_on(client.machines().profile(&id.to_string())) {
-                if profile.ip.is_some() {
-                    for machine in &mut app.data.machines {
-                        if machine.id == id {
-                            machine.ip = profile.ip.clone();
-                        }
-                    }
-                    for machine in &mut app.data.seasonal {
-                        if machine.id == Some(id) {
-                            machine.ip = profile.ip.clone();
-                        }
-                    }
+            .machines
+            .iter()
+            .find(|machine| machine.id == active.id)
+            .and_then(|machine| machine.ip.as_ref())
+            .or_else(|| {
+                app.data
+                    .seasonal
+                    .iter()
+                    .find(|machine| machine.id == Some(active.id))
+                    .and_then(|machine| machine.ip.as_ref())
+            })
+            .is_some();
+        if has_ip {
+            return;
+        }
+        app.machine_ip_poll = Some((active.id, Instant::now()));
+    }
+    let (id, started) = app
+        .machine_ip_poll
+        .expect("poll state was initialized above");
+    if started.elapsed() >= Duration::from_secs(180) {
+        app.machine_ip_poll = None;
+        app.machine_ip_last_refresh = None;
+        return;
+    }
+    if app
+        .machine_ip_last_refresh
+        .is_some_and(|last| last.elapsed() < Duration::from_secs(2))
+    {
+        return;
+    }
+    app.machine_ip_last_refresh = Some(Instant::now());
+    if let Ok(active) = runtime.block_on(client.machines().active()) {
+        if active.as_ref().is_some_and(|active| active.id == id) {
+            app.data.active = active;
+        }
+    }
+    if !app
+        .data
+        .active
+        .as_ref()
+        .is_some_and(|active| active.id == id)
+    {
+        return;
+    }
+    if let Ok(profile) = runtime.block_on(client.machines().profile(&id.to_string())) {
+        if profile.ip.is_some() {
+            for machine in &mut app.data.machines {
+                if machine.id == id {
+                    machine.ip = profile.ip.clone();
                 }
             }
+            for machine in &mut app.data.seasonal {
+                if machine.id == Some(id) {
+                    machine.ip = profile.ip.clone();
+                }
+            }
+            app.machine_ip_poll = None;
         }
     }
 }
