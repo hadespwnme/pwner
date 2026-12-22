@@ -58,7 +58,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App) {
         };
         format!("{label} {input}")
     } else {
-        format!("NORMAL · F1-F7/Tab panels · 1/2/3 machines · / filter · s spawn/stop · r reset · f flag · d download · a activity · q quit · {}", app.status)
+        format!("NORMAL · F1-F7/Tab panels · 1/2/3 machines · / filter · s spawn/stop · r reset · f flag · d download · y copy IP/instance · a activity · q quit · {}", app.status)
     };
     let footer = Layout::default()
         .direction(Direction::Vertical)

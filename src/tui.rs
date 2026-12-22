@@ -1013,6 +1013,22 @@ fn run_loop(
                         app.vpn_protocol_open = true
                     }
                     KeyCode::Char('a') => app.activity_focus = !app.activity_focus,
+                    KeyCode::Char('y') if app.section == Section::Machines => {
+                        let ip = app.data.active.as_ref().and_then(|active| {
+                            app.data
+                                .machines
+                                .iter()
+                                .find(|machine| machine.id == active.id)
+                                .and_then(|machine| machine.ip.clone())
+                        });
+                        copy_to_clipboard(app, ip.as_deref(), "Active machine IP copied");
+                    }
+                    KeyCode::Char('y') if app.section == Section::Challenges => {
+                        let instance = (!app.challenge_instance.starts_with("No active")
+                            && !app.challenge_instance.contains("address pending"))
+                        .then(|| app.challenge_instance.clone());
+                        copy_to_clipboard(app, instance.as_deref(), "Challenge instance copied");
+                    }
                     KeyCode::Char('1') if app.section == Section::Machines => {
                         app.activity_focus = false;
                         app.tab = MachineTab::All;
@@ -1209,6 +1225,47 @@ fn move_activity(app: &mut App, delta: isize) {
         app.activity_state
             .select(Some((selected + delta).clamp(0, len as isize - 1) as usize));
     }
+}
+
+fn copy_to_clipboard(app: &mut App, value: Option<&str>, success: &str) {
+    let Some(value) = value else {
+        app.status = "No active IP or instance to copy".into();
+        return;
+    };
+    let encoded = base64(value.as_bytes());
+    let result = execute!(
+        io::stdout(),
+        crossterm::style::Print(format!("\x1b]52;c;{encoded}\x07"))
+    );
+    app.status = if result.is_ok() {
+        success.into()
+    } else {
+        "Clipboard copy failed".into()
+    };
+    app.notification = Some((app.status.clone(), Instant::now()));
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let value = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        encoded.push(TABLE[((value >> 18) & 63) as usize] as char);
+        encoded.push(TABLE[((value >> 12) & 63) as usize] as char);
+        encoded.push(if chunk.len() > 1 {
+            TABLE[((value >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            TABLE[(value & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    encoded
 }
 
 fn machine_action(
