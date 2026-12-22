@@ -1,6 +1,6 @@
 [package]
 name = "pwner"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2021"
 rust-version = "1.97"
 description = "Hack The Box CLI and Ratatui TUI"

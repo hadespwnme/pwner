@@ -635,6 +635,8 @@ enum UiAction {
     MachineTab(MachineTab),
     ChallengeTab(ChallengeTab),
     ChallengePage(isize),
+    CopyMachineIp,
+    CopyChallengeInstance,
     ChooseVpnProtocol(VpnProtocol),
     CloseVpnProtocol,
     Filter,
@@ -774,6 +776,14 @@ fn run_loop(
                         }
                         UiAction::ChallengePage(delta) => {
                             change_challenge_page(app, delta, runtime, client);
+                        }
+                        UiAction::CopyMachineIp => {
+                            let ip = active_machine_ip(app);
+                            copy_to_clipboard(app, ip.as_deref(), "Active machine IP copied");
+                        }
+                        UiAction::CopyChallengeInstance => {
+                            let instance = app.challenge_instance.clone();
+                            copy_to_clipboard(app, Some(&instance), "Challenge instance copied");
                         }
                         UiAction::ChooseVpnProtocol(protocol) => {
                             begin_vpn_download(app, protocol);
@@ -1243,6 +1253,22 @@ fn copy_to_clipboard(app: &mut App, value: Option<&str>, success: &str) {
         "Clipboard copy failed".into()
     };
     app.notification = Some((app.status.clone(), Instant::now()));
+}
+
+fn active_machine_ip(app: &App) -> Option<String> {
+    let id = app.data.active.as_ref()?.id;
+    app.data
+        .machines
+        .iter()
+        .find(|machine| machine.id == id)
+        .and_then(|machine| machine.ip.clone())
+        .or_else(|| {
+            app.data
+                .seasonal
+                .iter()
+                .find(|machine| machine.id == Some(id))
+                .and_then(|machine| machine.ip.clone())
+        })
 }
 
 fn base64(bytes: &[u8]) -> String {

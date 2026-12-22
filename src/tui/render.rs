@@ -84,12 +84,23 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App) {
             .wrap(Wrap { trim: true }),
         bottom_panels[1],
     );
+    if active_machine_ip(app).is_some() {
+        copy_button(frame, app, bottom_panels[1], UiAction::CopyMachineIp);
+    }
     frame.render_widget(
         Paragraph::new(app.challenge_instance.as_str())
             .block(panel("🐳 Challenge Instance"))
             .wrap(Wrap { trim: true }),
         bottom_panels[2],
     );
+    if app.challenge_instance_ready {
+        copy_button(
+            frame,
+            app,
+            bottom_panels[2],
+            UiAction::CopyChallengeInstance,
+        );
+    }
     frame.render_widget(
         Paragraph::new(status)
             .style(Style::default().fg(Color::LightGreen))
@@ -155,6 +166,15 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App) {
     if app.vpn_protocol_open {
         draw_vpn_protocol_modal(frame, area, app);
     }
+}
+
+fn copy_button(frame: &mut Frame, app: &mut App, panel: Rect, action: UiAction) {
+    let area = Rect::new(panel.right().saturating_sub(5), panel.y, 4, 1);
+    frame.render_widget(
+        Paragraph::new(" ⧉ ").style(Style::default().fg(Color::Black).bg(Color::Cyan).bold()),
+        area,
+    );
+    app.hitboxes.push(Hitbox { area, action });
 }
 
 fn draw_vpn_protocol_modal(frame: &mut Frame, area: Rect, app: &mut App) {
